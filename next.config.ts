@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: [process.env.DEVELOPMENT_IP ?? "localhost"],
   experimental: {
     agentFeedback: true,
   },

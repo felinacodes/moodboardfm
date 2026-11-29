@@ -88,9 +88,25 @@ export default function Dashboard() {
   const [nextId, setNextId] = useState(5);
   const [showFontMenu, setShowFontMenu] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
+  const [boardScale, setBoardScale] = useState(1);
 
   const itemsRef = useRef(items);
   const historyRef = useRef<BoardItem[][]>([]);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setBoardScale(Math.min(1, width / 900));
+    });
+
+    observer.observe(workspace);
+
+    return () => observer.disconnect();
+  }, []);
 
   const deleteSelected = useCallback(() => {
     if (selected === null) return;
@@ -164,7 +180,7 @@ export default function Dashboard() {
   function saveHistory() {
     historyRef.current.push(itemsRef.current);
 
-    //last 100 actions
+    // Last 100 actions
     if (historyRef.current.length > 100) {
       historyRef.current.shift();
     }
@@ -230,6 +246,7 @@ export default function Dashboard() {
     setShowStickerPicker(false);
 
     saveHistory();
+
     const startX = e.clientX;
     const startY = e.clientY;
     const originalX = item.x;
@@ -239,8 +256,8 @@ export default function Dashboard() {
       updateItem(
         item.id,
         {
-          x: originalX + event.clientX - startX,
-          y: originalY + event.clientY - startY,
+          x: originalX + (event.clientX - startX) / boardScale,
+          y: originalY + (event.clientY - startY) / boardScale,
         },
         false,
       );
@@ -263,6 +280,7 @@ export default function Dashboard() {
     e.stopPropagation();
 
     saveHistory();
+
     const startX = e.clientX;
     const startY = e.clientY;
     const startWidth = item.width;
@@ -272,8 +290,14 @@ export default function Dashboard() {
       updateItem(
         item.id,
         {
-          width: Math.max(40, startWidth + event.clientX - startX),
-          height: Math.max(40, startHeight + event.clientY - startY),
+          width: Math.max(
+            40,
+            startWidth + (event.clientX - startX) / boardScale,
+          ),
+          height: Math.max(
+            40,
+            startHeight + (event.clientY - startY) / boardScale,
+          ),
         },
         false,
       );
@@ -315,14 +339,16 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-100 p-4 text-zinc-900 dark:bg-black dark:text-white">
+    <div className="flex min-h-screen flex-col bg-zinc-100 p-2 text-zinc-900 dark:bg-black dark:text-white sm:p-4">
       {/* Toolbar */}
-      <div className="mx-auto mb-4 flex w-full max-w-6xl flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <span className="mr-auto font-semibold text-lg">Moodboard.fm</span>
+      <div className="mx-auto mb-3 flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:mb-4 sm:flex-nowrap sm:justify-start sm:p-3">
+        <span className="w-full text-center text-base font-semibold sm:w-auto sm:mr-auto sm:text-left sm:text-lg">
+          Moodboard.fm
+        </span>
 
         <button
           onClick={() => addItem("text")}
-          className="rounded-lg bg-zinc-100 px-4 py-2 text-sm hover:bg-zinc-200 dark:bg-zinc-800 cursor-pointer"
+          className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
         >
           + Text
         </button>
@@ -332,7 +358,7 @@ export default function Dashboard() {
             const url = window.prompt("Enter image URL");
             if (url) addItem("image", url);
           }}
-          className="rounded-lg bg-zinc-100 px-4 py-2 text-sm hover:bg-zinc-200 dark:bg-zinc-800 cursor-pointer"
+          className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
         >
           + Image
         </button>
@@ -344,20 +370,20 @@ export default function Dashboard() {
               setShowStickerPicker((prev) => !prev);
               setShowFontMenu(false);
             }}
-            className="rounded-lg bg-zinc-100 px-4 py-2 text-sm hover:bg-zinc-200 dark:bg-zinc-800 cursor-pointer"
+            className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
           >
             + Sticker
           </button>
 
           {showStickerPicker && (
-            <div className="absolute right-0 top-full z-[300] mt-2  z-[3000]">
+            <div className="fixed left-1/2 top-1/2 z-[3000] -translate-x-1/2 -translate-y-1/2 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:translate-x-0 sm:translate-y-0">
               <EmojiPicker
                 onEmojiClick={(emojiData) => {
                   addItem("sticker", emojiData.emoji);
                 }}
                 theme={Theme.AUTO}
-                width={350}
-                height={450}
+                width={280}
+                height={400}
                 searchPlaceholder="Search emojis..."
                 lazyLoadEmojis={true}
                 skinTonesDisabled={true}
@@ -369,7 +395,7 @@ export default function Dashboard() {
         <button
           onClick={deleteSelected}
           disabled={selected === null}
-          className="rounded-lg bg-red-100 px-4 py-2 text-sm text-red-600 hover:bg-red-200 disabled:opacity-30 cursor-pointer"
+          className="cursor-pointer rounded-lg bg-red-100 px-3 py-2 text-xs text-red-600 hover:bg-red-200 disabled:opacity-30 sm:px-4 sm:text-sm"
         >
           Delete
         </button>
@@ -377,11 +403,12 @@ export default function Dashboard() {
 
       {/* Workspace */}
       <div
-        className="relative mx-auto w-full max-w-6xl flex-1 overflow-auto rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800"
+        ref={workspaceRef}
+        className="relative mx-auto w-full max-w-6xl flex-none overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
         style={{
-          minHeight: "650px",
+          height: `${900 * boardScale}px`,
           backgroundImage: "radial-gradient(#d4d4d8 1px, transparent 1px)",
-          backgroundSize: "20px 20px",
+          backgroundSize: `${20 * boardScale}px ${20 * boardScale}px`,
         }}
         onPointerDown={(e) => {
           if (e.target === e.currentTarget) {
@@ -392,8 +419,17 @@ export default function Dashboard() {
           }
         }}
       >
+        {/* Fixed 900px canvas, visually scaled to fit */}
         <div
-          className="relative min-h-[900px] min-w-[900px]"
+          className="absolute"
+          style={{
+            width: "900px",
+            height: "900px",
+            left: "50%",
+            top: 0,
+            transform: `translateX(-50%) scale(${boardScale})`,
+            transformOrigin: "top center",
+          }}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) {
               setSelected(null);
@@ -407,7 +443,7 @@ export default function Dashboard() {
             <div
               key={item.id}
               onPointerDown={(e) => handlePointerDown(e, item)}
-              className={`absolute flex items-center justify-center select-none ${
+              className={`absolute flex select-none items-center justify-center ${
                 selected === item.id
                   ? "ring-2 ring-blue-500"
                   : "hover:ring-1 hover:ring-zinc-300"
@@ -425,7 +461,7 @@ export default function Dashboard() {
                       ? 1000
                       : 2000) + item.id,
                 cursor: isEditing === item.id ? "text" : "grab",
-                touchAction: "none",
+                touchAction: isEditing === item.id ? "auto" : "none",
               }}
             >
               {item.type === "image" && (
@@ -506,6 +542,7 @@ export default function Dashboard() {
                     onPointerDown={(e) => resizeItem(e, item)}
                     className="absolute -bottom-2 -right-2 h-4 w-4 cursor-se-resize rounded-full border-2 border-white bg-blue-500"
                     aria-label="Resize element"
+                    style={{ touchAction: "none" }}
                   />
 
                   {/* Horizontal controls */}
