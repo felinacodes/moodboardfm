@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import Image from "next/image";
 
@@ -81,6 +87,27 @@ const initialItems: BoardItem[] = [
   },
 ];
 
+const THEME_STORAGE_KEY = "moodboard-theme";
+const THEME_CHANGE_EVENT = "moodboard-theme-change";
+
+function subscribeToTheme(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(THEME_CHANGE_EVENT, callback);
+
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(THEME_CHANGE_EVENT, callback);
+  };
+}
+
+function getThemeSnapshot() {
+  return localStorage.getItem(THEME_STORAGE_KEY) === "dark";
+}
+
+function getServerThemeSnapshot() {
+  return false;
+}
+
 export default function Dashboard() {
   const [items, setItems] = useState<BoardItem[]>(initialItems);
   const [selected, setSelected] = useState<number | null>(null);
@@ -89,6 +116,16 @@ export default function Dashboard() {
   const [showFontMenu, setShowFontMenu] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [boardScale, setBoardScale] = useState(1);
+  const isDarkMode = useSyncExternalStore(
+    subscribeToTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot,
+  );
+
+  function toggleTheme() {
+    localStorage.setItem(THEME_STORAGE_KEY, isDarkMode ? "light" : "dark");
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  }
 
   const itemsRef = useRef(items);
   const historyRef = useRef<BoardItem[][]>([]);
@@ -339,16 +376,33 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-100 p-2 text-zinc-900 dark:bg-black dark:text-white sm:p-4">
+    <div
+      className={`relative flex min-h-screen flex-col px-2 pb-2 pt-20 sm:px-4 sm:pb-4 sm:pt-20 ${isDarkMode ? "bg-zinc-950 text-zinc-100" : "bg-zinc-100 text-zinc-900"}`}
+    >
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={
+          isDarkMode ? "Switch to light theme" : "Switch to dark theme"
+        }
+        title={isDarkMode ? "Switch to light theme" : "Switch to dark theme"}
+        className={`cursor-pointer fixed right-3 top-2 z-[5000] flex h-7 w-7 items-center justify-center rounded-full border shadow-sm transition-colors sm:right-5 sm:top-3 ${isDarkMode ? "border-zinc-700 bg-zinc-800 text-amber-300 hover:bg-zinc-700" : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"}`}
+      >
+        <span aria-hidden="true" className="text-sm leading-none">
+          {isDarkMode ? "☀" : "☾"}
+        </span>
+      </button>
       {/* Toolbar */}
-      <div className="mx-auto mb-3 flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:mb-4 sm:flex-nowrap sm:justify-start sm:p-3">
+      <div
+        className={`mx-auto mb-3 flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 rounded-xl border p-2 shadow-sm sm:mb-4 sm:flex-nowrap sm:justify-start sm:p-3 ${isDarkMode ? "border-zinc-800 bg-zinc-900" : "border-zinc-200 bg-white"}`}
+      >
         <span className="w-full text-center text-base font-semibold sm:w-auto sm:mr-auto sm:text-left sm:text-lg">
           Moodboard.fm
         </span>
 
         <button
           onClick={() => addItem("text")}
-          className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
+          className={`cursor-pointer rounded-lg px-3 py-2 text-xs sm:px-4 sm:text-sm ${isDarkMode ? "bg-zinc-800 hover:bg-zinc-700" : "bg-zinc-100 hover:bg-zinc-200"}`}
         >
           + Text
         </button>
@@ -358,7 +412,7 @@ export default function Dashboard() {
             const url = window.prompt("Enter image URL");
             if (url) addItem("image", url);
           }}
-          className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
+          className={`cursor-pointer rounded-lg px-3 py-2 text-xs sm:px-4 sm:text-sm ${isDarkMode ? "bg-zinc-800 hover:bg-zinc-700" : "bg-zinc-100 hover:bg-zinc-200"}`}
         >
           + Image
         </button>
@@ -370,7 +424,7 @@ export default function Dashboard() {
               setShowStickerPicker((prev) => !prev);
               setShowFontMenu(false);
             }}
-            className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-xs hover:bg-zinc-200 dark:bg-zinc-800 sm:px-4 sm:text-sm"
+            className={`cursor-pointer rounded-lg px-3 py-2 text-xs sm:px-4 sm:text-sm ${isDarkMode ? "bg-zinc-800 hover:bg-zinc-700" : "bg-zinc-100 hover:bg-zinc-200"}`}
           >
             + Sticker
           </button>
@@ -381,7 +435,7 @@ export default function Dashboard() {
                 onEmojiClick={(emojiData) => {
                   addItem("sticker", emojiData.emoji);
                 }}
-                theme={Theme.AUTO}
+                theme={isDarkMode ? Theme.DARK : Theme.LIGHT}
                 width={280}
                 height={400}
                 searchPlaceholder="Search emojis..."
@@ -404,10 +458,10 @@ export default function Dashboard() {
       {/* Workspace */}
       <div
         ref={workspaceRef}
-        className="relative mx-auto w-full max-w-6xl flex-none overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+        className={`relative mx-auto w-full max-w-6xl flex-none overflow-hidden rounded-xl border shadow-sm ${isDarkMode ? "border-zinc-800 bg-zinc-900" : "border-zinc-200 bg-white"}`}
         style={{
           height: `${900 * boardScale}px`,
-          backgroundImage: "radial-gradient(#d4d4d8 1px, transparent 1px)",
+          backgroundImage: `radial-gradient(${isDarkMode ? "#52525b" : "#d4d4d8"} 1px, transparent 1px)`,
           backgroundSize: `${20 * boardScale}px ${20 * boardScale}px`,
         }}
         onPointerDown={(e) => {
@@ -597,7 +651,9 @@ export default function Dashboard() {
                           </button>
 
                           {showFontMenu && (
-                            <div className="absolute left-1/2 top-full z-[200] mt-2 w-48 -translate-x-1/2 rounded-lg border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+                            <div
+                              className={`absolute left-1/2 top-full z-[200] mt-2 w-48 -translate-x-1/2 rounded-lg border p-1 shadow-xl ${isDarkMode ? "border-zinc-700 bg-zinc-900" : "border-zinc-200 bg-white"}`}
+                            >
                               {fonts.map((font) => (
                                 <button
                                   key={font.value}
@@ -608,9 +664,15 @@ export default function Dashboard() {
                                     });
                                     setShowFontMenu(false);
                                   }}
-                                  className={`block w-full rounded-md px-3 py-2 text-left text-sm text-zinc-900 hover:bg-zinc-100 dark:text-white dark:hover:bg-zinc-800 ${
+                                  className={`block w-full rounded-md px-3 py-2 text-left text-sm ${
+                                    isDarkMode
+                                      ? "text-zinc-100 hover:bg-zinc-800"
+                                      : "text-zinc-900 hover:bg-zinc-100"
+                                  } ${
                                     item.font === font.value
-                                      ? "bg-purple-100 dark:bg-purple-900"
+                                      ? isDarkMode
+                                        ? "bg-purple-900"
+                                        : "bg-purple-100"
                                       : ""
                                   }`}
                                   style={{ fontFamily: font.value }}
@@ -624,7 +686,7 @@ export default function Dashboard() {
 
                         {/* Text color picker */}
                         <label
-                          className="flex cursor-pointer items-center gap-1 rounded-full bg-zinc-100 px-2 py-1 text-xs text-zinc-900 dark:bg-zinc-800 dark:text-white"
+                          className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs ${isDarkMode ? "bg-zinc-800 text-white" : "bg-zinc-100 text-zinc-900"}`}
                           onPointerDown={(e) => e.stopPropagation()}
                         >
                           <input
@@ -641,14 +703,16 @@ export default function Dashboard() {
                         </label>
 
                         {/* Text size controls */}
-                        <div className="flex items-center gap-1 rounded-full bg-zinc-100 px-1 py-1 text-zinc-900 dark:bg-zinc-800 dark:text-white">
+                        <div
+                          className={`flex items-center gap-1 rounded-full px-1 py-1 ${isDarkMode ? "bg-zinc-800 text-white" : "bg-zinc-100 text-zinc-900"}`}
+                        >
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               changeFontSize(item, -2);
                             }}
                             disabled={(item.fontSize ?? 24) <= 10}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold hover:bg-zinc-200 disabled:opacity-30 dark:hover:bg-zinc-700"
+                            className={`flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold disabled:opacity-30 ${isDarkMode ? "hover:bg-zinc-700" : "hover:bg-zinc-200"}`}
                             aria-label="Decrease text size"
                           >
                             −
@@ -664,7 +728,7 @@ export default function Dashboard() {
                               changeFontSize(item, 2);
                             }}
                             disabled={(item.fontSize ?? 24) >= 72}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold hover:bg-zinc-200 disabled:opacity-30 dark:hover:bg-zinc-700"
+                            className={`flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold disabled:opacity-30 ${isDarkMode ? "hover:bg-zinc-700" : "hover:bg-zinc-200"}`}
                             aria-label="Increase text size"
                           >
                             +
