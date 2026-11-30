@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import MoodBoard from "./MoodBoard";
 import SelectionMenu from "./Selection";
 import { useRouter } from "next/navigation";
+import { useTheme } from "../context/ThemeContext";
 
 export type BoardItem = {
   id: number;
@@ -75,30 +70,9 @@ const initialItems: BoardItem[] = [
   },
 ];
 
-const THEME_STORAGE_KEY = "moodboard-theme";
-const THEME_CHANGE_EVENT = "moodboard-theme-change";
-
 type DashboardProps = {
   showInitialItems?: boolean;
 };
-
-function subscribeToTheme(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(THEME_CHANGE_EVENT, callback);
-
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(THEME_CHANGE_EVENT, callback);
-  };
-}
-
-function getThemeSnapshot() {
-  return localStorage.getItem(THEME_STORAGE_KEY) === "dark";
-}
-
-function getServerThemeSnapshot() {
-  return false;
-}
 
 export default function Dashboard({
   showInitialItems = false,
@@ -112,17 +86,12 @@ export default function Dashboard({
   const [nextId, setNextId] = useState(showInitialItems ? 5 : 1);
 
   const router = useRouter();
+  const { isDarkMode, toggleTheme } = useTheme();
 
   function createNewBoard() {
     const boardId = crypto.randomUUID();
     router.push(`/board/${boardId}`);
   }
-
-  const isDarkMode = useSyncExternalStore(
-    subscribeToTheme,
-    getThemeSnapshot,
-    getServerThemeSnapshot,
-  );
 
   const itemsRef = useRef(items);
   const historyRef = useRef<BoardItem[][]>([]);
@@ -130,12 +99,6 @@ export default function Dashboard({
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
-
-  function toggleTheme() {
-    localStorage.setItem(THEME_STORAGE_KEY, isDarkMode ? "light" : "dark");
-
-    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
-  }
 
   function saveHistory() {
     historyRef.current.push(itemsRef.current.map((item) => ({ ...item })));

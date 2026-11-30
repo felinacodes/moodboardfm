@@ -12,6 +12,7 @@ import {
   Lora,
 } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "./context/ThemeContext";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -94,7 +95,9 @@ export default function RootLayout({
         h-full antialiased
       `}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <ThemeProvider>
+        <body className="min-h-full flex flex-col">{children}</body>
+      </ThemeProvider>
     </html>
   );
 }
