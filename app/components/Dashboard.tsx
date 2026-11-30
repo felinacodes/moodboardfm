@@ -9,6 +9,7 @@ import {
 } from "react";
 import MoodBoard from "./MoodBoard";
 import SelectionMenu from "./Selection";
+import { useRouter } from "next/navigation";
 
 export type BoardItem = {
   id: number;
@@ -77,6 +78,10 @@ const initialItems: BoardItem[] = [
 const THEME_STORAGE_KEY = "moodboard-theme";
 const THEME_CHANGE_EVENT = "moodboard-theme-change";
 
+type DashboardProps = {
+  showInitialItems?: boolean;
+};
+
 function subscribeToTheme(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener(THEME_CHANGE_EVENT, callback);
@@ -95,11 +100,23 @@ function getServerThemeSnapshot() {
   return false;
 }
 
-export default function Dashboard() {
-  const [items, setItems] = useState<BoardItem[]>(initialItems);
+export default function Dashboard({
+  showInitialItems = false,
+}: DashboardProps) {
+  const [items, setItems] = useState<BoardItem[]>(() =>
+    showInitialItems ? initialItems.map((item) => ({ ...item })) : [],
+  );
+
   const [selected, setSelected] = useState<number | null>(null);
   const [isEditing, setIsEditing] = useState<number | null>(null);
-  const [nextId, setNextId] = useState(5);
+  const [nextId, setNextId] = useState(showInitialItems ? 5 : 1);
+
+  const router = useRouter();
+
+  function createNewBoard() {
+    const boardId = crypto.randomUUID();
+    router.push(`/board/${boardId}`);
+  }
 
   const isDarkMode = useSyncExternalStore(
     subscribeToTheme,
@@ -121,7 +138,7 @@ export default function Dashboard() {
   }
 
   function saveHistory() {
-    historyRef.current.push(itemsRef.current);
+    historyRef.current.push(itemsRef.current.map((item) => ({ ...item })));
 
     if (historyRef.current.length > 100) {
       historyRef.current.shift();
@@ -255,6 +272,19 @@ export default function Dashboard() {
         <span aria-hidden="true" className="text-sm leading-none">
           {isDarkMode ? "☀" : "☾"}
         </span>
+      </button>
+
+      {/* New Board button */}
+      <button
+        type="button"
+        onClick={createNewBoard}
+        className={`fixed left-3 top-2 z-[5000] cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors sm:left-5 sm:top-3 ${
+          isDarkMode
+            ? "border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700"
+            : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+        }`}
+      >
+        + New Board
       </button>
 
       <SelectionMenu
