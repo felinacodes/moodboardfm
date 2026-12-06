@@ -42,19 +42,7 @@ const initialItems: BoardItem[] = [
     height: 90,
     rotation: 12,
   },
-  {
-    id: 3,
-    type: "text",
-    content: "I think there's a flaw in my code",
-    x: 450,
-    y: 390,
-    width: 240,
-    height: 60,
-    rotation: -3,
-    color: "#e3a5e1",
-    font: "var(--font-pacifico)",
-    fontSize: 24,
-  },
+
   {
     id: 4,
     type: "text",
